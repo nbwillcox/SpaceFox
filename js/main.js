@@ -34,6 +34,7 @@
     setSize(b3, scene.width >> 3, scene.height >> 3);
   }
   function adapt(dt) {
+    if (G.r3d) return;                                               /* the 3D view paces itself */
     if (dt >= 0.09) return;
     ema += (dt - ema) * 0.04; qT += dt;
     if (qT < 1.2) return;
@@ -53,6 +54,7 @@
     view.ox = (w - W * s) / 2; view.oy = (h - H * s) / 2;
     if (window.TK) window.TK.layout(view, W, H);                           /* touch layout: a portrait playfield sits at the top of a tall phone */
     sizeScene();
+    if (G.r3d) { G.r3d.resize(view); return; }
     setSize(bgc, Math.ceil(w * BGK), Math.ceil(h * BGK)); bgt.hue = -1;
     initStars();
   }
@@ -91,7 +93,15 @@
     ctx.globalAlpha = 1;
   }
 
+  /* the 3D picture lives on its own canvas underneath; this one keeps the reticle, the instruments and the text */
+  function render3d(dt) {
+    G.r3d.render(Game, dt);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(view.rs * view.s, 0, 0, view.rs * view.s, view.ox * view.rs, view.oy * view.rs);
+    G.render.overlay(ctx, Game); FX.drawText(ctx); HUD.draw(ctx, Game);
+  }
   function render(dt) {
+    if (G.r3d) { render3d(dt); return; }
     if (scene.width < 16 || scene.height < 16) { resize(); return; }
     drawBackground(dt);
     sctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -127,8 +137,17 @@
   }
 
   /* ---------- app modes ---------- */
+  /* a stage's models and textures are fetched the first time it is flown */
+  const ld = document.getElementById('loading'), ldBar = document.getElementById('ldBar'), ldText = document.getElementById('ldText');
+  function progress(p) { ldBar.style.width = Math.round(p * 100) + '%'; }
+  M.need = function (id, then) {
+    if (!G.r3d || G.r3d.loaded(id)) { then(); return; }
+    M.mode = 'load'; ldText.textContent = 'PREPARING ' + G.stages[id].name; progress(0); ld.classList.remove('hidden');
+    G.r3d.load(id, progress).then(() => { ld.classList.add('hidden'); then(); });
+  };
   M.playStage = function (run, id) {
     A.resume();
+    if (G.r3d && !G.r3d.loaded(id)) { UI.hideAll(); M.need(id, () => M.playStage(run, id)); return; }
     I.clear();
     Game.reset(false, id, run);
     Game.onOver = () => { M.mode = 'over'; G.flow.gameOver(); };
@@ -203,7 +222,7 @@
         acc -= STEP;
       }
     }
-    render(dt);
+    render(M.mode === 'pause' && G.r3d ? 0 : dt);
   }
 
   document.addEventListener('visibilitychange', () => { if (document.hidden) M.pause(); });
@@ -211,12 +230,25 @@
   I.bind(canvas);
 
   function boot() {
-    const ld = document.getElementById('loading'); if (ld) ld.remove();
+    ld.classList.add('hidden');
     GFX.init();
     resize();
     Game.reset(true, 1);
     UI.show('title');
     requestAnimationFrame((t) => { last = t; frame(t); });
+    if (G.r3d) idleLoad();
   }
-  G.sprites.load(boot);
+  /* with the title up, fetch the other stages quietly, one at a time */
+  function idleLoad() {
+    const ids = ['s2a', 's3a', 's4', 's5', 's6', 's7', 's2b', 's3b'];
+    const next = () => { if (M.mode !== 'title' || document.hidden) { setTimeout(next, 2500); return; } const id = ids.shift(); if (id) G.r3d.load(id).then(() => setTimeout(next, 600)); };
+    setTimeout(next, 2500);
+  }
+  function classic() { document.body.classList.add('classic'); G.r3d = null; G.sprites.load(boot); }
+  function start() {
+    if (S.gfx === 'classic' || params.get('gfx') === 'classic') { classic(); return; }
+    const go = () => Promise.all([G.start3d(document.getElementById('gl'), progress), G.portraits.load(), document.fonts ? document.fonts.load('800 20px Hearth').catch(() => 0) : 0]).then(boot).catch((e) => { console.warn('3D view unavailable, using the classic picture', e); classic(); });
+    if (G.start3d) go(); else { let done = 0; const once = () => { if (!done) { done = 1; if (G.start3d) go(); else classic(); } }; window.addEventListener('sf3d', once); setTimeout(once, 15000); }
+  }
+  start();
 })((window.SGS = window.SGS || {}));

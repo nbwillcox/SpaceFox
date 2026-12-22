@@ -41,19 +41,21 @@
     demo: false, bot: false, score: 0, hits: 0, stars: 0, retries: 3, shield: 100, over: false,
     stage: null, stageNo: 1, dist: 0, evIdx: 0, phase: 'intro', phaseT: 0, t: 0, scroll: 0, speed: 1,
     ents: [], shots: [], eshots: [], run: null, diff: { shotDmg: 1, rate: 1, hp: 1 }, maxShield: 100, baseTier: 1, bombCap: 3, spawned: 0, mkills: 0, stageStartScore: 0, stageId: 's1', result: null, rollCd: 0.9, rollLen: 0.75, boostDrain: 34, boostRegen: 12, magnet: 0, boss: null, bossWarned: false, bossSpawned: false, cIdx: 0, missiles: [], refl: [], tier: 1, volleys: {}, volId: 0, bombFx: null, boost: 100, boostLock: false, bombs: 3, over2: 0, msg: null, hasBackdrop: true,
-    ship: null, cam: { x: 0, y: 0 }, flashT: 0, hurtT: 0, nextLife: 50000, onOver: null, onClear: null, stats: { kills: 0, shotsFired: 0, hitsTaken: 0, crashes: 0 },
+    ship: null, cam: { x: 0, y: 0, roll: 0 }, runNo: 0, flashT: 0, hurtT: 0, nextLife: 50000, onOver: null, onClear: null, stats: { kills: 0, shotsFired: 0, hitsTaken: 0, crashes: 0 },
   };
   G.game = Game;
   Game.EN = EN;
   const MAXLOCK = () => 3;
-  const snd = (name, a, b) => { if (!Game.demo && A.sfx[name]) A.sfx[name](a, b); };
+  const snd = (name, a, b, at) => { if (Game.demo || !A.sfx[name]) return; A.at(at || null); A.sfx[name](a, b); A.at(null); };
   const say = (who, expr, text, opts) => { if (!Game.demo) G.comms.say(who, expr, text, opts); };
   Game.say = say;
 
   /* ---------- projection ---------- */
   Game.proj = function (x, y, z) {
-    const s = C.F / (C.F + z);
-    return { x: C.VX + (x - Game.cam.x) * s, y: C.VY + (C.EYE + Game.cam.y - y) * s, s };
+    const s = C.F / (C.F + z), dx = (x - Game.cam.x) * s, dy = (C.EYE + Game.cam.y - y) * s, r = Game.cam.roll;
+    if (!r) return { x: C.VX + dx, y: C.VY + dy, s };
+    const c = Math.cos(r), n = Math.sin(r);
+    return { x: C.VX + dx * c - dy * n, y: C.VY + dx * n + dy * c, s };
   };
 
   /* ---------- setup ---------- */
@@ -77,6 +79,7 @@
   };
   const styleOf = (t) => ({ canyon: 'canyon', water: 'water', foundry: 'foundry', space: 'space', tunnel: 'tunnel', warp: 'warp', fortress: 'final' }[t] || 'canyon');
   function startStage(id) {
+    Game.runNo++; Game.clearA = Game.clearB = undefined; Game.cam.roll = 0;
     Game.stageId = id; Game.stage = G.stages[id] || G.stages.s1; Game.stageNo = Game.stage.n;
     const up = Game.run.up;
     Game.maxShield = C.SHIELD + 25 * up.shield; Game.baseTier = 1 + up.laser; Game.tier = Game.baseTier;
@@ -143,7 +146,7 @@
       }
       case 'pickup': Game.ents.push({ t: 'pickup', kind: ev.kind, x: ev.x, y: ev.y, z, age: 0 }); break;
       case 'rescue': spawnRescue(ev, z); break;
-      case 'ring': Game.ents.push({ t: 'ring', x: ev.x, y: ev.y, z, r: ev.r || 170, age: 0, state: 0 }); break;
+      case 'ring': Game.ents.push({ t: 'ring', ev: Game._ev, x: ev.x, y: ev.y, z, r: ev.r || 170, age: 0, state: 0 }); break;
       case 'rock': addEnemy('rock', ev.x, ev.y, z, { vx: U.rand(-45, 45), vy: U.rand(-30, 30) }); break;
       case 'boulder': addEnemy('boulder', ev.x, ev.y, z, { vx: U.rand(-20, 20), vy: 0 }); break;
       case 'gate': {
@@ -209,6 +212,7 @@
   }
   function die() {
     const s = Game.ship;
+    A.chargeStop();
     s.dead = true; Game.shield = 0; Game.phase = 'dead'; Game.phaseT = 0;
     snd('death');
     FX.explosion(s.x, s.y, C.SHIP_Z, 2.4);
@@ -222,6 +226,7 @@
     s.dead = false; s.inv = 3; s.alpha = 1; s.over = 0; s.x = 0; s.y = 0; s.vx = s.vy = 0; s.rollT = 0;
     Game.shield = Game.maxShield; Game.boost = 100; Game.boostLock = false;
     /* clear the lane ahead so the retry is fair */
+    Game.clearA = Game.dist - 100; Game.clearB = Game.dist + 1500;                 /* the 3D view drops the same obstacles */
     Game.ents = Game.ents.filter((e) => e.boss || e.keep || e.z > 1500 || e.t === 'pickup' && e.z > 300);
     if (Game.boss) { Game.boss.atk = null; Game.boss.tele = null; Game.boss.xOff = 0; Game.boss.zOff = 0; Game.boss.atkT = 2; }
     Game.eshots = [];
@@ -289,6 +294,12 @@
 
   const DEMO_STAGES = ['s1', 's2a', 's5', 's3a', 's4', 's2b', 's7', 's3b'];
   Game.DEMO_STAGES = DEMO_STAGES;
+  /* the next stage for the flight behind the menus: one whose models are already here */
+  Game.nextDemo = function (i) {
+    let k = i === undefined ? (Game.demoI || 0) + 1 : i;
+    for (let n = 0; n < DEMO_STAGES.length; n++, k++) if (!G.r3d || G.r3d.loaded(DEMO_STAGES[k % DEMO_STAGES.length])) break;
+    Game.demoI = k % DEMO_STAGES.length; Game.reset(true, DEMO_STAGES[Game.demoI]);
+  };
 
   /* ---------- update ---------- */
   Game.update = function (dt) {
@@ -318,7 +329,7 @@
       Game.scroll = C.SPEED * 0.6; Game.dist += Game.scroll * dt; moveWorld(dt);
       s.y += (40 - s.y) * dt; s.x += (0 - s.x) * dt;
       if (Game.phaseT > 4.5 && Game.onClear) { const f = Game.onClear; Game.onClear = null; f(Game.result); }
-      if (Game.demo && Game.phaseT > 3) { Game.demoI = ((Game.demoI || 0) + 1) % DEMO_STAGES.length; Game.reset(true, DEMO_STAGES[Game.demoI]); }
+      if (Game.demo && Game.phaseT > 3) Game.nextDemo();
       return;
     }
 
@@ -359,6 +370,7 @@
     A.engine(Game.speed, !Game.demo);
 
     Game.cam.x = s.x * 0.35; Game.cam.y = s.y * 0.35;
+    Game.cam.roll += ((G.r3d && !G.settings.reduced ? -s.bank * 0.05 : 0) - Game.cam.roll) * Math.min(1, 5 * dt);
 
     /* --- firing: tap = a shot; hold = charge, sweep up lock-ons, release = homing volley --- */
     s.fire -= dt;
@@ -378,7 +390,7 @@
 
     /* --- events --- */
     const evs = Game.stage.events || [];
-    while (Game.evIdx < evs.length && evs[Game.evIdx].d <= Game.dist + C.ZFAR) { const e = evs[Game.evIdx++]; spawnEvent(e, e.d - Game.dist); }
+    while (Game.evIdx < evs.length && evs[Game.evIdx].d <= Game.dist + C.ZFAR) { const e = evs[Game.evIdx]; Game._ev = Game.evIdx++; spawnEvent(e, e.d - Game.dist); }
     const cm = Game.stage.comms || [];
     while (Game.cIdx < cm.length && cm[Game.cIdx].d <= Game.dist) { const c = cm[Game.cIdx++]; say(c.who, c.expr, c.text, { pri: c.pri || 0 }); }
     const bossAt = Game.stage.bossAt;
@@ -507,7 +519,7 @@
 
   function damageEnemy(e, n, vol, tag) {
     if (e.boss) { bossDamage(e, n, vol, tag); return; }
-    e.hp -= n; e.flash = 0.08; snd('hit');
+    e.hp -= n; e.flash = 0.08; snd('hit', 0, 0, e);
     FX.burst(e.x, e.y, e.z, 3, 120, 'rgba(160,230,255,1)');
     if (e.hp <= 0 && !e.dead) {
       e.dead = true; Game.hits++; Game.stats.kills++; if (!e.minion) Game.mkills++;
@@ -515,8 +527,8 @@
       addScore(spec.score);
       if (vol) { const c = (Game.volleys[vol] = (Game.volleys[vol] || 0) + 1); if (c > 1) { addScore(c * 50); const q = Game.proj(e.x, e.y, e.z); FX.text('x' + c + ' COMBO', clamp(q.x, 80, 880), clamp(q.y - 50, 120, 440), '#ffb347'); snd('bonus', c); } }
       if (tag === 'deflect') { addScore(100); const q = Game.proj(e.x, e.y, e.z); FX.text('DEFLECT +100', clamp(q.x, 80, 880), clamp(q.y - 50, 120, 440), '#7de8ff'); }
-      FX.explosion(e.x, e.y, e.z, spec.w > 180 ? 1.7 : 1);
-      snd('boom', spec.w > 180 ? 2 : 1);
+      FX.explosion(e.x, e.y, e.z, spec.w > 180 ? 1.7 : 1, e.kind === 'rock' ? 'rock' : e.kind === 'crystal' ? 'crystal' : e.kind === 'twin' ? 'magenta' : 'metal');
+      snd('boom', spec.w > 180 ? 2 : 1, e.kind, e);
       if (e.kind === 'crystal') for (let k = 0; k < 4; k++) enemyShot(e, 1.5, 480, 70);
       if (Math.random() < (e.kind === 'fighter' ? 0.22 : 0.5)) Game.ents.push({ t: 'pickup', kind: 'star', x: e.x, y: Math.max(e.y, C.FLOOR + 60), z: e.z, age: 0 });
     }
@@ -527,7 +539,7 @@
     let tx = s.x + U.rand(-1, 1) * (spread || 0), ty = s.y + U.rand(-1, 1) * (spread || 0) * 0.6;
     const sh = { x: e.x, y: e.y, z: e.z - 20, vx: (tx - e.x) / t, vy: (ty - e.y) / t, vz: -speed, r: 18 * size, dmg: Math.max(1, Math.round(11 * size * Game.diff.shotDmg)), size };
     Game.eshots.push(sh);
-    snd('enemyShot');
+    snd('enemyShot', 0, 0, e);
   }
 
 
@@ -557,7 +569,7 @@
   function shotTo(e, tx, ty, speed, size) {
     const dz = Math.max(200, e.z - C.SHIP_Z), t = dz / speed;
     Game.eshots.push({ x: e.x, y: e.y, z: e.z - 20, vx: (tx - e.x) / t, vy: (ty - e.y) / t, vz: -speed, r: 18 * size, dmg: Math.max(1, Math.round(11 * size * Game.diff.shotDmg)), size });
-    snd('enemyShot');
+    snd('enemyShot', 1, 0, e);
   }
   function bossDamage(e, n, vol, tag) {
     if (e.dying || e.state === 'enter') return;
@@ -589,7 +601,7 @@
       if (e.expT <= 0) { e.expT = 0.13; FX.explosion(e.x + U.rand(-def.rx * 0.9, def.rx * 0.9), e.y + U.rand(-def.ry * 0.9, def.ry * 0.9), e.z - 40, 1.5); snd('boom', 1); }
       e.baseY = (e.baseY === undefined ? def.y : e.baseY) - 70 * dt;
       e.y = e.baseY;
-      if (e.dieT > 3) { e.dead = true; Game.boss = null; bossDown(); }
+      if (e.dieT > 3) { FX.explosion(e.x, e.y, e.z - 60, 5); FX.doFlash(0.9, '255,236,200'); FX.addShake(22); snd('bossBoom'); e.dead = true; Game.boss = null; bossDown(); }
       return;
     }
     if (e.state === 'enter') {
@@ -698,6 +710,7 @@
   }
   function releaseCharge() {
     const s = Game.ship, locks = s.locks.filter((e) => !e.dead);
+    A.chargeStop();
     s.charging = false; s.locks = [];
     if (s.chargeT < 0.3 && !locks.length) return;
     const id = ++Game.volId, power = s.chargeT > 0.9 ? 1 : 0;

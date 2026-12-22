@@ -5,3 +5,6 @@ Thumbs.db
 # local tooling
 .claude/
 node_modules/
+
+# art and audio working files
+_*

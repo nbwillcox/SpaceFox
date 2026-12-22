@@ -1,0 +1,6 @@
+// The radio garble follows the words: every spoken word gets a syllable, questions rise, statements fall, nothing overlaps.   node tools/speech.test.mjs
+import assert from 'node:assert'; import { loadGame } from './load.mjs';
+const G = loadGame(), S = G.comms.syllables; const lines = Object.entries(G.stages).filter(([k]) => /^s/.test(k)).flatMap(([, s]) => [...(s.comms || []), ...(s.bossWarn || []), ...(s.victory || [])]);
+let n = 0; for (const l of lines) { const y = S(l.text), words = l.text.split(/\s+/).filter((w) => /[aeiouy]/i.test(w)).length; assert(y.length >= words * 0.9, l.text + ' -> ' + y.length + ' syllables for ' + words + ' words'); assert(y.length < words * 2.6, 'too many: ' + l.text); for (let i = 1; i < y.length; i++) assert(y[i].i > y[i - 1].i); for (const q of y) assert(q.p > 0.7 && q.p < 1.6 && /[aeiouy]/.test(q.v), JSON.stringify(q)); n += y.length; }
+const up = S('The hard route, huh? Is it really this way?'), down = S('The furnace is cold now, one sector to go.'); assert(up[up.length - 1].p > up[Math.floor(up.length / 2)].p, 'questions rise'); assert(down[down.length - 1].p < down[0].p, 'statements fall');
+console.log(lines.length, 'lines,', n, 'syllables: ok'); if (process.argv[2]) console.log(S(process.argv[2]).map((q) => q.v + '@' + q.i + ' ' + q.p.toFixed(2)).join('  '));

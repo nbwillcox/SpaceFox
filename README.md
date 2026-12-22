@@ -1,6 +1,6 @@
 # SpaceFox
 
-A free, retro-flavored on-rails space shooter with neon-meets-painted art: pilot the Firebrand through canyons and fleets, dodge and shoot, and take on the Regent's Gloom Armada.
+A free, retro-flavored on-rails space shooter in full 3D: pilot the Firebrand through canyons and fleets, dodge and shoot, and take on the Regent's Gloom Armada.
 
 **Play it in your browser:** https://nbwillcox.github.io/SpaceFox/
 
@@ -22,11 +22,11 @@ The campaign is complete: seven rail stages, a route map with a hard branch, nin
 
 Pickups: laser upgrades (twin, then hyper), bombs, repair, overshield, boost refill, extra retries and stars. Settings has *Rapid fire while FIRE is held* (default on for phones) if you prefer holding to charging.
 
-Stage 1 ends with the **Bulwark**, an armored walking fortress: plain lasers barely scratch it (lock-on volleys, deflected mortars and bombs do full damage), it telegraphs claw swipes with a red lane on the water, and once half its armor is gone the furnace core opens. Moss and Captain Vale chatter over the radio with typed text and a babble voice (Settings > Comms chatter: full / warnings only / off).
+Stage 1 ends with the **Bulwark**, an armored walking fortress: plain lasers barely scratch it (lock-on volleys, deflected mortars and bombs do full damage), it telegraphs claw swipes with a red lane on the water, and once half its armor is gone the furnace core opens. Moss and Captain Vale chatter over the radio with typed text and garbled voices of their own (Settings > Comms chatter: full / warnings only / off).
 
 ## Campaign
 
-The title screen has a *How to play* page, and every stage has its own music style (canyon, water, foundry, space, tunnel, warp, nebula, final).
+The title screen has a *How to play* page, and every stage has its own recorded tune. *Settings > Music* switches to the classic chip tunes, and *Settings > Graphics* sets the detail level or brings back the classic 2D picture.
 
 Pick a difficulty (Easy / Normal / Hard) and fly the **route map**: Ember Canyon, then a fork between *Drift Belt* (asteroids, easy route) and *Glasswater Reach* (hard route), then *Foundry Spine* (lava) or *Ghost Station* (tunnels). Each stage ends with a boss: Bulwark, Rockjaw, Tidecaller, Foundry Warden and Prism Sentinel. Then *Nebula Reach* (a nebula gauntlet ending in the rival ace Scarlet Talon), the warp-lane *Gatewyrm Run* (fly through gold rings, then fight the serpent), *Regent's Fleet* (cut through the fleet, knock out the Hollow Queen's four shield turrets, then her hull) and the final *Crown Core*, a three-phase fortress boss.
 

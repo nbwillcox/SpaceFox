@@ -69,7 +69,27 @@
   WHO.juno = { name: 'JUNO', color: '#8ae6c2', draw: raccoon };
   WHO.bram = { name: 'BRAM', color: '#7da8ff', draw: badger };
   CM.WHO = WHO;
-  const CPS = 44;
+  const CPS = 40;
+  /* where each syllable of a line starts, which vowel it carries and how the sentence bends there: questions rise, shouts jump, full stops fall */
+  function syllables(text) {
+    const out = [], ends = []; for (let i = 0; i < text.length; i++) if (/[.!?]/.test(text[i]) && !/[.!?]/.test(text[i + 1] || '')) ends.push(i);
+    if (!ends.length || ends[ends.length - 1] < text.length - 2) ends.push(text.length);
+    let from = 0;
+    for (const end of ends) {
+      const mark = text[end] || '.', part = text.slice(from, end), re = /[a-z']+/gi; let w;
+      while ((w = re.exec(part))) {
+        const vow = /[aeiouy]+/gi; let m, first = true;
+        while ((m = vow.exec(w[0]))) {
+          if (!first && /^e$/i.test(m[0]) && m.index === w[0].length - 1) continue;                    /* silent e */
+          const k = (w.index + m.index) / Math.max(1, part.length), up = mark === '?' ? Math.max(0, k - 0.55) * 1.1 : mark === '!' ? 0.16 : 0;
+          out.push({ i: from + w.index + m.index, v: m[0][0].toLowerCase(), c: (w[0][m.index - 1] || w[0][0]).toLowerCase(), p: 1.07 - 0.2 * k + up + (first ? 0.05 : 0), last: k > 0.84, loud: mark === '!' ? 1.15 : 1 }); first = false;
+        }
+      }
+      from = end + 1;
+    }
+    return out;
+  }
+  CM.syllables = syllables;
 
   /** say(who, expr, text, opts): opts.pri 0 normal, 1 important (jumps the queue), 2 urgent (cuts in); opts.key = only once per run */
   CM.say = function (who, expr, text, opts) {
@@ -77,28 +97,29 @@
     if (!WHO[who] || S.comms === 'off') return;
     if (S.comms === 'minimal' && !(opts.pri >= 1)) return;
     if (opts.key) { if (CM.said[opts.key]) return; CM.said[opts.key] = true; }
-    const m = { who, expr, text, t: 0, dur: Math.max(2.4, text.length / 15 + 0.9), pri: opts.pri || 0 };
-    if (m.pri >= 2) { CM.queue.length = 0; CM.cur = m; CM.slide = Math.max(CM.slide, 0.5); return; }
+    const m = { who, expr, text, syl: syllables(text), si: 0, mouth: 0, t: 0, dur: Math.max(2.4, text.length / 15 + 0.9), pri: opts.pri || 0 };
+    if (m.pri >= 2) { CM.queue.length = 0; CM.cur = m; CM.slide = 0; if (!G.game.demo) G.audio.squelch(true); return; }
     if (m.pri === 1) CM.queue.unshift(m); else if (CM.queue.length < 4) CM.queue.push(m);
   };
   CM.clear = function (keepSaid) { CM.queue.length = 0; CM.cur = null; CM.gap = 0; CM.slide = 0; if (!keepSaid) CM.said = {}; };
 
   CM.update = function (dt) {
+    CM.clock = (CM.clock || 0) + dt; if (CM.outT > 0) CM.outT -= dt;
     if (!CM.cur) {
       CM.slide = Math.max(0, CM.slide - dt * 4);
       CM.gap -= dt;
-      if (CM.gap <= 0 && CM.queue.length) { CM.cur = CM.queue.shift(); CM.slide = 0; }
+      if (CM.gap <= 0 && CM.queue.length) { CM.cur = CM.queue.shift(); CM.slide = 0; if (!G.game.demo) G.audio.squelch(true); }
       return;
     }
     const m = CM.cur, prev = Math.floor(m.t * CPS);
     m.t += dt;
     CM.slide = Math.min(1, CM.slide + dt * 5);
     const now = Math.min(m.text.length, Math.floor(m.t * CPS));
-    for (let i = prev; i < now; i++) { const ch = m.text[i]; if (ch !== ' ' && G.audio.sfx.babble && !G.game.demo) G.audio.sfx.babble(m.who, ch); }
-    if (m.t > m.dur) { CM.cur = null; CM.gap = 0.3; }
+    void prev; m.mouth = Math.max(0, m.mouth - dt * 7.5);
+    while (m.si < m.syl.length && m.syl[m.si].i <= m.t * CPS - 3) { const y = m.syl[m.si++]; m.mouth = 1; if (!G.game.demo) G.audio.voice(m.who, y, m.expr); }
+    if (m.t > m.dur) { CM.last = m; CM.outT = 0.22; CM.cur = null; CM.gap = 0.35; if (!G.game.demo) G.audio.squelch(false); }
   };
 
-  const FONT = '"Segoe UI", system-ui, sans-serif';
   function wrap(ctx, text, maxW) {
     const words = text.split(' '), lines = []; let line = '';
     for (const w of words) {
@@ -109,40 +130,35 @@
     return lines;
   }
 
+  /* a scrap of television noise, redrawn a few times a second */
+  const nz = document.createElement('canvas'); nz.width = nz.height = 48; let nzT = 0;
+  function noise() { const now = performance.now(); if (now - nzT < 45) return nz; nzT = now; const x = nz.getContext('2d'), d = x.createImageData(48, 48); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = v * 0.75; d.data[i + 1] = v; d.data[i + 2] = v * 0.95; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); return nz; }
+
   CM.draw = function (ctx, x, y) {
-    const m = CM.cur;
-    if (!m) return;
-    const W = WHO[m.who], k = U.smooth(Math.min(1, CM.slide));
-    const w = 400, h = 96, ox = x - (1 - k) * (w + 30);
+    let m = CM.cur, open = Math.min(1, CM.slide * 1.25), shut = false;
+    if (!m) { if (!(CM.outT > 0) || !CM.last) return; m = CM.last; open = CM.outT / 0.22; shut = true; }
+    const HD = G.hud, W = WHO[m.who], w = 384, h = 92, PW = 86, t = CM.clock || 0, k = U.smooth(open), cy = y + h / 2, hh = Math.max(1.5, h / 2 * k);
     ctx.save();
-    ctx.globalAlpha = k;
-    ctx.fillStyle = 'rgba(4,10,30,0.82)'; ctx.fillRect(ox, y, w, h);
-    ctx.strokeStyle = W.color; ctx.lineWidth = 2; ctx.strokeRect(ox + 1, y + 1, w - 2, h - 2);
-    /* portrait */
-    const talking = m.t * CPS < m.text.length, bob = talking ? Math.sin(m.t * 22) * 1.6 : 0;
-    ctx.save(); ctx.beginPath(); ctx.rect(ox + 6, y + 6, 84, h - 12); ctx.clip();
-    ctx.fillStyle = 'rgba(30,50,90,0.6)'; ctx.fillRect(ox + 6, y + 6, 84, h - 12);
-    if (W.draw) W.draw(ctx, ox + 48, y + h / 2 + bob * 0.6, 78, m.expr, talking && ((m.t * 9) | 0) % 2 === 0);
-    else {
-      const fi = W.map[m.expr] !== undefined ? W.map[m.expr] : W.map[W.def];
-      const sz = SP.size(W.atlas, fi), sc = 84 / Math.max(sz.w * 0.82, sz.h * 0.8);
-      SP.draw(ctx, W.atlas, fi, ox + 48, y + h - 6 - sz.h * sc / 2 + 6 + bob, sc);
+    /* the screen snaps open from a bright line, and collapses back into one */
+    ctx.beginPath(); ctx.rect(x - 4, cy - hh - 3, w + 8, hh * 2 + 6); ctx.clip();
+    HD.plate(ctx, x, y, w, h, 12, 'rgba(6,12,36,0.8)', null);
+    /* faint grid behind the words */
+    ctx.save(); HD.plate(ctx, x, y, w, h, 12, null, null); ctx.clip(); ctx.strokeStyle = 'rgba(90,150,230,0.1)'; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 1; i < 16; i++) { ctx.moveTo(x + PW + 12 + i * 20, y); ctx.lineTo(x + PW + 12 + i * 20, y + h); } for (let i = 1; i < 5; i++) { ctx.moveTo(x + PW + 12, y + i * 20); ctx.lineTo(x + w, y + i * 20); } ctx.stroke(); ctx.fillStyle = W.color; ctx.globalAlpha = 0.16; ctx.fillRect(x + PW + 10, y, w, 21); ctx.restore();
+    /* the face */
+    const px = x + 6, py = y + 6, ph = h - 12, talk = m.mouth > 0.35, bob = m.mouth * 1.4, inT = CM.slide < 0.75 || shut;
+    ctx.save(); ctx.beginPath(); ctx.moveTo(px + 8, py); ctx.lineTo(px + PW, py); ctx.lineTo(px + PW, py + ph); ctx.lineTo(px, py + ph); ctx.lineTo(px, py + 8); ctx.closePath(); ctx.clip(); ctx.fillStyle = '#13264a'; ctx.fillRect(px, py, PW, ph);
+    if (!G.portraits.draw(ctx, m.who, m.expr, talk, px - 2, py - 2 - bob, PW + 4, ph + 5)) {
+      if (W.draw) W.draw(ctx, px + PW / 2, py + ph / 2 + bob, 78, m.expr, talk); else { const fi = W.map[m.expr] !== undefined ? W.map[m.expr] : W.map[W.def], sz = SP.data[W.atlas] ? SP.size(W.atlas, fi) : null; if (sz) { const sc = 84 / Math.max(sz.w * 0.82, sz.h * 0.8); SP.draw(ctx, W.atlas, fi, px + PW / 2, y + h - sz.h * sc / 2 + bob, sc); } }
     }
-    ctx.restore();
-    ctx.strokeStyle = W.color; ctx.lineWidth = 1.5; ctx.strokeRect(ox + 6, y + 6, 84, h - 12);
-    /* name + typed text */
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.font = '800 11px ' + FONT; ctx.fillStyle = W.color; ctx.fillText(W.name, ox + 100, y + 20);
-    ctx.font = '600 14px ' + FONT; ctx.fillStyle = '#eaf6ff';
-    const shown = m.text.slice(0, Math.min(m.text.length, Math.floor(m.t * CPS)));
-    const lines = wrap(ctx, m.text, w - 116), full = lines.join(' ').length;
-    let used = 0;
-    lines.slice(0, 4).forEach((ln, i) => {
-      const take = Math.max(0, Math.min(ln.length, shown.length - used));
-      ctx.fillText(ln.slice(0, take), ox + 100, y + 40 + i * 18);
-      used += ln.length + 1;
-    });
-    ctx.restore();
+    ctx.fillStyle = 'rgba(4,10,30,0.24)'; for (let i = 0; i < ph; i += 3) ctx.fillRect(px, py + i, PW, 1); const roll = (t * 34) % (ph + 30) - 20; ctx.fillStyle = 'rgba(170,220,255,0.09)'; ctx.fillRect(px, py + roll, PW, 14);
+    if (inT) { ctx.globalAlpha = shut ? 0.8 : Math.max(0, 1 - CM.slide / 0.75); ctx.imageSmoothingEnabled = false; ctx.drawImage(noise(), px, py, PW, ph); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 1; } ctx.restore();
+    ctx.lineWidth = 2; ctx.strokeStyle = W.color; ctx.beginPath(); ctx.moveTo(px + 8, py); ctx.lineTo(px + PW, py); ctx.lineTo(px + PW, py + ph); ctx.lineTo(px, py + ph); ctx.lineTo(px, py + 8); ctx.closePath(); ctx.stroke();
+    /* name, voice meter, typed words */
+    const tx = x + PW + 18; HD.txt(ctx, W.name, tx, y + 15.5, 12, W.color, 'left', 800, 0); for (let i = 0; i < 9; i++) { const v = m.mouth * (0.35 + 0.65 * Math.abs(Math.sin(t * 31 + i * 1.9))) * (1 - Math.abs(i - 4) / 7), bh = 2 + v * 10; ctx.fillStyle = v > 0.1 ? W.color : 'rgba(120,170,230,0.35)'; ctx.fillRect(x + w - 58 + i * 5, y + 10.5 - bh / 2, 3, bh); }
+    ctx.font = '400 15px ' + HD.TEXT; const nch = Math.min(m.text.length, Math.floor(m.t * CPS)), lines = m.lines || (m.lines = wrap(ctx, m.text, w - PW - 34)); let used = 0; const lh = lines.length > 3 ? 16 : 19, y0 = y + (lines.length > 3 ? 36 : lines.length > 2 ? 39 : lines.length > 1 ? 47 : 56);
+    lines.slice(0, 4).forEach((ln, i) => { const take = Math.max(0, Math.min(ln.length, nch - used)); if (take) HD.txt(ctx, ln.slice(0, take), tx, y0 + i * lh, 15, '#f2f6ff', 'left', 400, 0); used += ln.length + 1; if (!shut && take > 0 && take < ln.length) { ctx.font = '400 15px ' + HD.TEXT; ctx.fillStyle = W.color; ctx.fillRect(tx + ctx.measureText(ln.slice(0, take)).width + 2, y0 + i * lh - 10, 6, 11); } });
+    HD.plate(ctx, x, y, w, h, 12, null, W.color, 2); ctx.restore();
+    if (open < 0.6) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - open / 0.6; ctx.fillStyle = '#d8f4ff'; ctx.fillRect(x, cy - 1.5, w, 3); ctx.restore(); }
   };
   G.comms = CM;
 })((window.SGS = window.SGS || {}));

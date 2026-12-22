@@ -160,3 +160,33 @@ All six milestones are built. Differences from this plan, for the record:
 - Hidden medal objectives were dropped: medals come from the share of enemies destroyed. Saved wingmates add credits.
 - Extras beyond the plan: gamepad support, a how-to-play page, restart stage from the pause menu, invert pitch, rapid-fire setting, eight music styles.
 - Balance is tuned only against an autopilot; it needs human play.
+
+## 16. The 3D overhaul (2026-12-22)
+
+Rules, stages, bosses, controls and scores did not change. Everything you see and hear did. Sections 2 and 10 above describe the first version; the old 2D picture survives as *Settings > Graphics > Classic 2D* and as the fallback when WebGL2 is missing.
+
+### Look
+Hyper-detailed sci-fi, cozy but slightly gritty: chipped paint, soot and rivets, warm lamps in the windows, a camper van on a canyon ledge.
+
+- **Real 3D under the same rules** (`js/gl`). The lens matches `Game.proj` exactly (an off-centre frustum), so hit boxes, aiming squares and models line up. `main3d.js` reads the game state each frame and never writes to it.
+- **Models** (`assets/models`): the Firebrand, Magpie (Juno) and Anvil (Bram), every enemy, all nine bosses, pickups, rings, rocks, cliffs, landmarks, corridor modules. Each enemy and ship has its own small rig, posed in `actors.js`: wings flex and sweep, nozzle petals open with thrust, claws swing up before a swipe, jaws open to fire, the serpent swims as a chain of 26 segments, the Crown Core works six arms.
+- **Places** (`world.js`): scenery is a pure function of the distance flown, so any stage can start anywhere. River canyon with water that mirrors the cliffs, sea stacks at dawn, lava foundry, asteroid belt, nebula, armada battle, warp lane, dead station, fortress. Obstacles come from the event list, so they stand in the distance long before they can be hit, and match their collision boxes.
+- **Effects** (`fx3d.js`): fire, smoke, sparks, debris, plasma, engine flames, vapour trails, shields, shock waves that bend the picture.
+- **Light** (`looks.js`, `post.js`): one look per stage in numbers; sun shadows, image-based light, fog, bloom, light shafts, ambient occlusion, colour grade. `quality.js` and `pace.js` lower the detail by themselves when frames get slow.
+
+### Cockpit and menus
+Own typeface *Hearth* (`tools/art/font.py`), one plate shape everywhere (corner cut top left and bottom right), slanted segment gauges, two aiming squares, hazard-rail banners, a radio screen that snaps open, painted portraits with a resting and a talking mouth.
+
+### Sound
+- **Effects:** 46 sounds in 99 variants, built from layers in `tools/art/sfx.py`, placed left/right and near/far, with an echo that belongs to the stage.
+- **Radio garble:** each character speaks real nonsense syllables (`tools/art/voices.py`). The vowel follows the typed word, questions rise, statements fall, moods shift the pitch, and the portrait's mouth moves on every syllable (`comms.js`, `node tools/speech.test.mjs`).
+- **Score:** 11 recorded tunes with matched loop points (`tools/art/music.py`); the live chip tunes stay as a setting.
+
+### How a model is made
+1. A concept painting, from the original art where there was any.
+2. A four-view turnaround. Winged craft are painted from above, below, the side, behind and ahead, and meshed standing on their tail, because a level turntable only shows wings edge-on.
+3. All views become one mesh; the painted views are projected back onto its texture; `process.py` sets size, orientation, glow mask and rig weights and writes a small GLB.
+4. Anything that must be exact (corridors, gates, bridge, pickups, nozzle) is built and baked in Blender by script: `craft.py`.
+
+### Checks (no browser needed)
+`node tools/botrun.mjs` flies all nine stages with the autopilot, `node tools/check_assets.mjs` checks every file the game can ask for, `node tools/speech.test.mjs` checks the garble timing. For a look at the real thing use `tools/devserver.py` (forces `?mute=1`).

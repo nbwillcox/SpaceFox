@@ -1,6 +1,7 @@
 (function (G) {
   'use strict';
 
+  G.V = 39;                                             /* asset version: bump with the ?v= numbers in index.html */
   const C = {
     W: 960, H: 540,
     REPO: 'https://github.com/nbwillcox/SpaceFox',
@@ -14,7 +15,7 @@
 
   const KEY = 'spacefox.settings.v1';
   const DEFAULT_KEYS = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: 'Space', rollL: 'KeyQ', rollR: 'KeyE', bomb: 'KeyB', boost: 'ShiftLeft', brake: 'ControlLeft', pause: 'KeyP' };
-  const defaults = { master: 0.8, music: 0.6, sfx: 0.9, bloom: true, shake: true, reduced: false, comms: 'full', autofire: false, mouse: true };
+  const defaults = { master: 0.8, music: 0.6, sfx: 0.9, bloom: true, shake: true, reduced: false, gfx: 'auto', score: 'studio', comms: 'full', autofire: false, mouse: true };
 
   const S = Object.assign({}, defaults);
   S.keys = Object.assign({}, DEFAULT_KEYS);

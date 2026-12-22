@@ -1,0 +1,11 @@
+// Loads the game's classic scripts in Node, with just enough of a page around them to run the rules. No browser.
+import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { fileURLToPath } from 'node:url';
+export const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+export function loadGame() {
+  const noop = () => {}, ctx2d = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'measureText' ? (s) => ({ width: String(s).length * 8 }) : k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : /create.*Gradient/.test(k) ? () => ({ addColorStop: noop }) : noop), set: (t, k, v) => { t[k] = v; return true; } });
+  const el = () => ({ style: {}, classList: { add: noop, remove: noop, toggle: noop, contains: () => false }, dataset: {}, getContext: () => ctx2d, addEventListener: noop, appendChild: noop, append: noop, querySelector: () => null, querySelectorAll: () => [], width: 960, height: 540, innerHTML: '', value: '', focus: noop, setAttribute: noop, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1, height: 1 }) });
+  const w = { location: { search: '?mute=1' }, addEventListener: noop, removeEventListener: noop, dispatchEvent: noop, matchMedia: () => ({ matches: false }), innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, setTimeout: (f) => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop, requestAnimationFrame: noop, performance, console, URLSearchParams, Math, JSON, Object, Array, Map, Set, Proxy, Float32Array, Uint8Array, Promise, localStorage: { getItem: () => null, setItem: noop }, fetch: () => Promise.reject(new Error('no net')), Image: class { set src(v) { this._s = v; } }, navigator: { getGamepads: () => [] }, document: { getElementById: el, createElement: el, querySelectorAll: () => [], querySelector: () => null, addEventListener: noop, body: el(), hidden: false, fonts: null } };
+  w.window = w; w.self = w; vm.createContext(w);
+  for (const f of ['util', 'config', 'audio', 'gfx', 'fx', 'input', 'scores', 'sprites', 'portraits', 'comms', 'stages', 'campaign', 'game', 'late', 'render', 'hud']) vm.runInContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), w, { filename: f + '.js' });
+  w.SGS.debug = {}; return w.SGS;
+}

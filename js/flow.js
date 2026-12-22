@@ -12,8 +12,7 @@
   /* a themed demo flight keeps running behind the menus */
   function demoBack(i) {
     const g = G.game;
-    g.demoI = i === undefined ? ((g.demoI || 0) + 1) % g.DEMO_STAGES.length : i;
-    g.reset(true, g.DEMO_STAGES[g.demoI]);
+    g.nextDemo(i);
   }
   F.demoBack = demoBack;
 
@@ -53,7 +52,7 @@
         b.classList.toggle('soon', !!st.soon);
         b.classList.toggle('hard', !!st.hard);
         b.classList.toggle('done', !!(F.run && F.run.cleared.indexOf(id) >= 0));
-        b.innerHTML = '<span class="mn">STAGE ' + st.n + '</span><span class="mt">' + st.name + '</span>' + (st.route ? '<span class="mr">' + st.route + '</span>' : '') +
+        b.innerHTML = '<span class="pl" style="background-image:url(assets/ui/planet_' + id + '.webp?v=39)"></span><span class="mn">STAGE ' + st.n + '</span><span class="mt">' + st.name + '</span>' + (st.route ? '<span class="mr">' + st.route + '</span>' : '') +
           (st.soon ? '<span class="medal none">SOON</span>' : !CP.unlocked(id) ? '<span class="medal none">LOCKED</span>' : medalChip(med));
         b.addEventListener('click', () => { click(); F.select(id); });
         c.appendChild(b); cards[id] = b;
@@ -131,19 +130,21 @@
   /* ---------- hangar shop ---------- */
   const MOSS_LINES = ['Spend wisely, Captain. Credits do not grow on lily pads.', 'Everything is bolted on and ready to go!', 'Ooh, shiny. That is a good one.', 'More shield never hurt anybody.', 'I would take the lock-on array. Just saying.'];
   F.shop = function () {
+    A.music('hangar');
     UI.show('shop');
     renderShop('');
   };
   function drawBust() {
     const cv = $('shBust'), x = cv.getContext('2d');
     x.clearRect(0, 0, cv.width, cv.height);
+    if (G.portraits.draw(x, 'moss', F.mood || 'happy', false, 0, 0, cv.width, cv.height)) return;
     const fi = 1, sz = SP.size('frog', fi), sc = Math.min(cv.width / sz.w, cv.height / sz.h) * 0.96;
     SP.draw(x, 'frog', fi, cv.width / 2, cv.height - sz.h * sc / 2, sc);
   }
   function renderShop(msg) {
     const run = F.run;
     $('shCredits').textContent = U.fmt(run.credits);
-    $('shopMoss').textContent = msg || U.pick(MOSS_LINES);
+    $('shopMoss').textContent = msg || U.pick(MOSS_LINES); F.mood = msg ? U.pick(['cheer', 'laugh', 'grin']) : U.pick(['happy', 'calm', 'smirk']);
     drawBust();
     const ul = $('shopList');
     ul.innerHTML = '';

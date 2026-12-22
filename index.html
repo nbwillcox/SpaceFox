@@ -13,18 +13,18 @@
   <title>SpaceFox</title>
   <meta name="description" content="SpaceFox - a free retro-style rail shooter: pilot the Firebrand through canyons and fleets, barrel-roll to deflect fire, lock on, boost and take down the Regent.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2305071a'/%3E%3Cpath d='M16 4l5 9 7-4-3 14H7L4 9l7 4z' fill='%23ff7a2e'/%3E%3Ccircle cx='16' cy='19' r='3' fill='%2337e6ff'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/style.css?v=38">
-  <link rel="stylesheet" href="css/mobile.css?v=38">
+  <link rel="stylesheet" href="css/style.css?v=39">
+  <link rel="stylesheet" href="css/mobile.css?v=39">
 </head>
 <body>
+  <canvas id="gl" aria-hidden="true"></canvas>
   <canvas id="game" aria-label="SpaceFox game screen"></canvas>
 
-  <div id="loading">LOADING&hellip;</div>
+  <div id="loading"><div class="ldbox"><p id="ldText">WARMING UP THE FIREBRAND</p><div class="ldbar"><i id="ldBar"></i></div></div></div>
 
   <div id="ui">
     <section id="title" class="screen">
-      <img class="heroart" src="assets/hero.webp" alt="" aria-hidden="true">
-      <h1 class="logo"><span class="l1">SPACE</span><span class="l2">FOX</span></h1>
+      <h1 class="logo"><img src="assets/ui/logo.webp?v=39" alt="SpaceFox" onerror="this.outerHTML='&lt;span&gt;SPACEFOX&lt;/span&gt;'"></h1>
       <p class="tag">Barrel-roll through the Hearth Reach.</p>
       <div class="menu">
         <button id="btnStart" class="primary">START CAMPAIGN</button>
@@ -50,9 +50,11 @@
     <section id="settings" class="screen hidden">
       <h2>SETTINGS</h2>
       <div class="panel">
+        <label>Music <select id="setScore"><option value="studio">Orchestra and synths</option><option value="chip">Classic chip tunes</option></select></label>
         <label>Master volume <input id="setMaster" type="range" min="0" max="1" step="0.05"></label>
         <label>Music volume <input id="setMusic" type="range" min="0" max="1" step="0.05"></label>
         <label>Effects volume <input id="setSfx" type="range" min="0" max="1" step="0.05"></label>
+        <label>Graphics <select id="setGfx"><option value="auto">Automatic</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="classic">Classic 2D</option></select></label>
         <label class="check"><input id="setBloom" type="checkbox"> Bloom glow</label>
         <label class="check"><input id="setShake" type="checkbox"> Screen shake</label>
         <label class="check"><input id="setReduced" type="checkbox"> Reduced motion (fewer flashes &amp; particles)</label>
@@ -145,7 +147,7 @@
       <h2>HANGAR</h2>
       <p class="credits">CREDITS <b id="shCredits">0</b></p>
       <div class="shopwrap">
-        <div class="shopmoss"><canvas id="shBust" width="150" height="150"></canvas><p id="shopMoss"></p></div>
+        <div class="shopmoss"><canvas id="shBust" width="380" height="380"></canvas><p id="shopMoss"></p></div>
         <ul id="shopList" class="shoplist"></ul>
       </div>
       <div class="menu row"><button id="btnShopGo" class="primary">LAUNCH NEXT STAGE</button></div>
@@ -183,29 +185,31 @@
 
   <noscript><p style="color:#fff;padding:2rem">SpaceFox needs JavaScript enabled.</p></noscript>
 
-  <script src="js/util.js?v=38"></script>
-  <script src="js/config.js?v=38"></script>
-  <script src="assets/atlas.js?v=38"></script>
-  <script src="js/audio.js?v=38"></script>
-  <script src="js/gfx.js?v=38"></script>
-  <script src="js/fx.js?v=38"></script>
-  <script src="js/input.js?v=38"></script>
-  <script src="js/scores.js?v=38"></script>
-  <script src="js/sprites.js?v=38"></script>
-  <script src="js/comms.js?v=38"></script>
-  <script src="js/stages.js?v=38"></script>
-  <script src="js/campaign.js?v=38"></script>
-  <script src="js/game.js?v=38"></script>
-  <script src="js/late.js?v=38"></script>
-  <script src="js/render.js?v=38"></script>
-  <script src="js/hud.js?v=38"></script>
-  <script src="js/ui.js?v=38"></script>
-  <script src="js/flow.js?v=38"></script>
-  <script src="js/touchcfg.js?v=38"></script>
-  <script src="js/mobile.js?v=38"></script>
-  <script src="js/padcfg.js?v=38"></script>
-  <script src="js/pad.js?v=38"></script>
-<script src="js/main.js?v=38"></script>
-  <script src="js/fs.js?v=38"></script>
+  <script src="js/util.js?v=39"></script>
+  <script src="js/config.js?v=39"></script>
+  <script src="assets/atlas.js?v=39"></script>
+  <script src="js/audio.js?v=39"></script>
+  <script src="js/gfx.js?v=39"></script>
+  <script src="js/fx.js?v=39"></script>
+  <script src="js/input.js?v=39"></script>
+  <script src="js/scores.js?v=39"></script>
+  <script src="js/sprites.js?v=39"></script>
+  <script src="js/portraits.js?v=39"></script>
+  <script src="js/comms.js?v=39"></script>
+  <script src="js/stages.js?v=39"></script>
+  <script src="js/campaign.js?v=39"></script>
+  <script src="js/game.js?v=39"></script>
+  <script src="js/late.js?v=39"></script>
+  <script src="js/render.js?v=39"></script>
+  <script src="js/hud.js?v=39"></script>
+  <script src="js/ui.js?v=39"></script>
+  <script src="js/flow.js?v=39"></script>
+  <script src="js/touchcfg.js?v=39"></script>
+  <script src="js/mobile.js?v=39"></script>
+  <script src="js/padcfg.js?v=39"></script>
+  <script src="js/pad.js?v=39"></script>
+  <script type="module" src="js/gl/main3d.js?v=39"></script>
+  <script src="js/main.js?v=39"></script>
+  <script src="js/fs.js?v=39"></script>
 </body>
 </html>

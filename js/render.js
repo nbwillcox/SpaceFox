@@ -591,5 +591,17 @@
     }
     ctx.restore();
   }
+  /* ---------- what sits on top of the 3D view: aiming squares, lock marks, charge ring, wingmate tags ---------- */
+  function box4(ctx, x, y, r, cut, col, lw) { ctx.beginPath(); for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(x + sx * r, y + sy * (r - cut)); ctx.lineTo(x + sx * r, y + sy * r); ctx.lineTo(x + sx * (r - cut), y + sy * r); } ctx.lineJoin = 'miter'; ctx.lineWidth = lw + 2.4; ctx.strokeStyle = 'rgba(4,10,24,0.75)'; ctx.stroke(); ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); }
+  R.overlay = function (ctx, g) {
+    const s = g.ship; if (!s) return; const T = G.hud.txt;
+    for (const w of g.ents) if (w.t === 'wing' && w.z > 0 && w.state !== 'lost') { const q = g.proj(w.x, w.y, w.z), c = w.who === 'juno' ? '#6af0c0' : '#7aa8ff'; if (w.state !== 'leave') { box4(ctx, q.x, q.y, 100 * q.s + 8, 7, c, 1.6); T(ctx, w.who.toUpperCase(), q.x, q.y - 100 * q.s - 14, 10, c, 'center'); } }
+    if (s.dead || g.phase === 'over' || g.phase === 'intro' || g.phase === 'clear' || g.demo) return;
+    const hot = s.charging, far = g.proj(s.x, s.y, 1100), near = g.proj(s.x, s.y, 520), col = hot ? '#ffb53a' : '#5cf08a';
+    if (hot) s.locks.forEach((e, i) => { if (e.dead) return; const q = g.proj(e.x, e.y, e.z), r = Math.max(15, (g.EN[e.kind].r || 80) * 1.1 * q.s), k = 1 + 0.1 * Math.sin(g.t * 20 + i); ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.PI / 4 + i * 0.35 + Math.sin(g.t * 3) * 0.08); box4(ctx, 0, 0, r * k, r * 0.55, '#ff4a34', 2.4); ctx.restore(); T(ctx, 'LOCK ' + (i + 1), q.x + (i % 3 - 1) * 4, q.y - r * 1.5 - 5 - (i % 3) * 9, 9.5, '#ff8a6a', 'center'); });
+    box4(ctx, far.x, far.y, 11, 6, col, 1.8); box4(ctx, near.x, near.y, 21, 9, col, 2.2); ctx.fillStyle = col; ctx.fillRect(far.x - 1.2, far.y - 1.2, 2.4, 2.4);
+    if (hot) { const k = s.chargeT / 1.4, n = 16; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i + 0.5) / n * TAU, on = i / n < k; ctx.fillStyle = on ? (k > 0.99 ? (Math.sin(g.t * 28) > 0 ? '#fff' : '#ffb53a') : '#ffb53a') : 'rgba(20,34,70,0.7)'; ctx.save(); ctx.translate(near.x + Math.cos(a) * 33, near.y + Math.sin(a) * 33); ctx.rotate(a); ctx.fillRect(-3, -2.2, 6, 4.4); ctx.restore(); } }
+    if (G.input.locked() && G.input.mouseActive) { const x = G.input.mx, y = G.input.my; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); box4(ctx, 0, 0, 6, 4, '#ffe6a0', 1.8); ctx.restore(); }
+  };
   G.render = R;
 })((window.SGS = window.SGS || {}));

@@ -87,6 +87,10 @@
 
     $('setComms').value = S.comms;
     $('setComms').addEventListener('change', (e) => { S.comms = e.target.value; S.save(); A.sfx.blip(); });
+    $('setGfx').value = S.gfx;
+    $('setGfx').addEventListener('change', (e) => { const was = S.gfx; S.gfx = e.target.value; S.save(); A.sfx.blip(); if ((was === 'classic') !== (S.gfx === 'classic')) location.reload(); else if (G.r3d) G.r3d.setQ(S.gfx); });
+    $('setScore').value = S.score;
+    $('setScore').addEventListener('change', (e) => { S.score = e.target.value; S.save(); A.sfx.blip(); A.rescore(); });
     const sliders = { setMaster: 'master', setMusic: 'music', setSfx: 'sfx' };
     for (const id in sliders) {
       $(id).value = S[sliders[id]];
@@ -96,7 +100,7 @@
     const checks = { setBloom: 'bloom', setShake: 'shake', setReduced: 'reduced', setAuto: 'autofire', setMouse: 'mouse' };
     for (const id in checks) {
       $(id).checked = !!S[checks[id]];
-      $(id).addEventListener('change', (e) => { S[checks[id]] = e.target.checked; S.save(); A.sfx.blip(); });
+      $(id).addEventListener('change', (e) => { S[checks[id]] = e.target.checked; S.save(); A.sfx.blip(); if (id === 'setBloom' && G.r3d) G.r3d.applyQ(); });
     }
     /* key rebinding: click a key button, press the new key; a key already in use swaps places */
     const I = G.input, K = S.keys, btns = Array.from(document.querySelectorAll('.keybtn'));
