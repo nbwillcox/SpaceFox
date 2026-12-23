@@ -33,7 +33,8 @@
     /* make-up gain, then a hard limiter so stacked explosions cannot clip */
     const makeup = ctx.createGain(); makeup.gain.value = 1.75;
     const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.08;
-    comp.connect(makeup); makeup.connect(lim); lim.connect(ctx.destination);
+    let out = ctx.destination; if (/[?&]silent=1/.test(location.search)) { out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination); }      /* ?silent=1 runs all the sound code at zero volume (tests) */
+    comp.connect(makeup); makeup.connect(lim); lim.connect(out);
     A.analyser = ctx.createAnalyser(); A.analyser.fftSize = 2048; lim.connect(A.analyser);      /* a tap for level checks (tests) */
     const len = ctx.sampleRate * 2;
     noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -251,7 +252,7 @@
       M.step = (M.step + 1) & 63;
     }
   }
-  /* ---------- the recorded score: two players take turns and cross-fade at a beat-matched loop point ---------- */
+  /* ---------- the recorded score: two players take turns and cross-fade when a tune comes round ---------- */
   let SCORE = null, rec = null, want = null; const scoreReady = MUTED ? Promise.resolve() : fetch('assets/music.json').then((q) => (q.ok ? q.json() : {})).then((j) => { SCORE = j; }).catch(() => { SCORE = {}; });
   function Player(name, info) {
     const P = this, ctx = A.ctx, bus = ctx.createGain(), XF = 1.1; P.name = name; bus.gain.value = 0; bus.connect(recBus); let k = 0, dead = false;

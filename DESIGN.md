@@ -180,7 +180,7 @@ Own typeface *Hearth* (`tools/art/font.py`), one plate shape everywhere (corner 
 ### Sound
 - **Effects:** 46 sounds in 99 variants, built from layers in `tools/art/sfx.py`, placed left/right and near/far, with an echo that belongs to the stage.
 - **Radio garble:** each character speaks real nonsense syllables (`tools/art/voices.py`). The vowel follows the typed word, questions rise, statements fall, moods shift the pitch, and the portrait's mouth moves on every syllable (`comms.js`, `node tools/speech.test.mjs`).
-- **Score:** 11 recorded tunes with matched loop points (`tools/art/music.py`); the live chip tunes stay as a setting.
+- **Score:** 11 recorded tunes; each cross-fades back to its start at a matched loop point where one was found, otherwise at its end (`tools/art/music.py`); the live chip tunes stay as a setting.
 
 ### How a model is made
 1. A concept painting, from the original art where there was any.
@@ -189,4 +189,4 @@ Own typeface *Hearth* (`tools/art/font.py`), one plate shape everywhere (corner 
 4. Anything that must be exact (corridors, gates, bridge, pickups, nozzle) is built and baked in Blender by script: `craft.py`.
 
 ### Checks (no browser needed)
-`node tools/botrun.mjs` flies all nine stages with the autopilot, `node tools/check_assets.mjs` checks every file the game can ask for, `node tools/speech.test.mjs` checks the garble timing. For a look at the real thing use `tools/devserver.py` (forces `?mute=1`).
+`node tools/botrun.mjs` flies all nine stages with the autopilot, `node tools/check_assets.mjs` checks every file the game can ask for, `node tools/speech.test.mjs` checks the garble timing. For a look at the real thing use `tools/devserver.py` (forces `?mute=1`; `?silent=1` runs the sound engine at zero volume instead).

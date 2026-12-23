@@ -61,11 +61,12 @@ def feats(x, sr=44100):
 
 def loop_points(x):
     B, on, fps = feats(x); N = len(B); B = (B - B.mean(0)) / (B.std(0) + 1e-6); w = int(4 * fps); best = (-9, 0, 0)
-    for a in range(int(4 * fps), int(min(26 * fps, N * 0.25)), 4):
-        A = B[a:a + w]
-        for e in range(int(N * 0.62), N - w - int(2.5 * fps), 4):
-            c = (A * B[e:e + w]).mean()
-            if c > best[0]: best = (c, a, e)
+    a0, a1, e0, e1 = int(4 * fps), int(min(26 * fps, N * 0.25)), int(N * 0.62), N - w - int(2.5 * fps)
+    for d in range((e0 - a0) % 4 + (e0 - a1) // 4 * 4 - 4, e1 - a0, 4):         # one gap between start and end at a time: a running sum gives every start at once
+        a = np.arange(a0, a1, 4); a = a[(a + d >= e0) & (a + d < e1)]
+        if d < 1 or not len(a): continue
+        r = np.concatenate([[0], np.cumsum(np.einsum('ij,ij->i', B[:N - d], B[d:]))]); c = (r[a + w] - r[a]) / (w * B.shape[1]); i = int(np.argmax(c))
+        if c[i] > best[0]: best = (float(c[i]), int(a[i]), int(a[i]) + d)
     _, a, e = best                                      # refine to one frame, then to the sample
     c = max(((B[a:a + w] * B[e + d:e + d + w]).mean(), d) for d in range(-6, 7)); e += c[1]; sr = 44100; m = x.mean(0); sa, se = int(a / fps * sr), int(e / fps * sr); n = sr
     seg = m[sa:sa + n]; r = 1600; cc = [float(seg @ m[se + d:se + d + n]) for d in range(-r, r, 4)]; se += -r + 4 * int(np.argmax(cc)); return sa / sr, se / sr, float(best[0])
